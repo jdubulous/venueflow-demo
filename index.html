@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VenueFlow — Multi-Channel Messaging & Lead Management</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(145deg, #070b14 0%, #0f1629 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 32px;
+    border-bottom: 1px solid rgba(59,130,246,0.15);
+    background: rgba(17,24,39,0.8);
+    backdrop-filter: blur(12px);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { font-size: 22px; font-weight: 700; color: #fff; }
+  .logo span { color: #3b82f6; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(16,185,129,0.12); color: #10b981;
+    padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+  .badge-dot {
+    width: 7px; height: 7px; background: #10b981; border-radius: 50%;
+    box-shadow: 0 0 8px rgba(16,185,129,0.6);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .header-right { display: flex; align-items: center; gap: 16px; font-size: 13px; color: #94a3b8; }
+  .venue-name { color: #cbd5e1; font-weight: 500; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 0; background: rgba(17,24,39,0.6);
+    border-bottom: 1px solid rgba(59,130,246,0.1);
+    padding: 0 32px;
+  }
+  .tab {
+    padding: 14px 24px; cursor: pointer; font-size: 14px; font-weight: 500;
+    color: #64748b; border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab:hover { color: #94a3b8; }
+  .tab.active { color: #3b82f6; border-bottom-color: #3b82f6; }
+
+  /* Content */
+  .content { padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+  .tab-content { display: none; animation: fadeUp 0.35s ease; }
+  .tab-content.active { display: block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ===== TAB 1: LIVE INBOX ===== */
+  .inbox-layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; }
+  .inbox-feed { display: flex; flex-direction: column; gap: 12px; }
+  .msg-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start;
+    opacity: 0; transform: translateX(-20px);
+    transition: all 0.4s ease;
+  }
+  .msg-card.visible { opacity: 1; transform: translateX(0); }
+  .msg-icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+  .msg-body { flex: 1; }
+  .msg-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .msg-name { font-weight: 600; color: #f1f5f9; font-size: 14px; }
+  .msg-channel {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .ch-sms { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .ch-voice { background: rgba(168,85,247,0.15); color: #c084fc; }
+  .ch-email { background: rgba(251,146,60,0.15); color: #fb923c; }
+  .msg-text { font-size: 13px; color: #94a3b8; line-height: 1.5; }
+  .msg-time { font-size: 11px; color: #475569; margin-top: 6px; }
+  .msg-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .msg-btn {
+    font-size: 11px; padding: 4px 12px; border-radius: 6px; border: none; cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-reply { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .btn-route { background: rgba(16,185,129,0.15); color: #34d399; }
+  .btn-log { background: rgba(100,116,139,0.1); color: #94a3b8; }
+
+  /* Sidebar */
+  .inbox-sidebar { display: flex; flex-direction: column; gap: 16px; }
+  .sidebar-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 18px;
+  }
+  .sidebar-title { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .stat-label { font-size: 13px; color: #94a3b8; }
+  .stat-value { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+  .stat-value.green { color: #10b981; }
+  .stat-value.blue { color: #3b82f6; }
+  .stat-value.purple { color: #a78bfa; }
+
+  .log-entry {
+    font-family: 'Courier New', monospace; font-size: 11px; color: #10b981;
+    padding: 4px 0; border-bottom: 1px solid rgba(16,185,129,0.08);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .log-entry.visible { opacity: 1; }
+  .log-time { color: #475569; }
+
+  /* ===== TAB 2: WORKFLOW ===== */
+  .workflow-container { display: flex; flex-direction: column; gap: 24px; }
+  .flow-diagram {
+    display: flex; align-items: center; gap: 0; justify-content: center;
+    flex-wrap: wrap; padding: 20px 0;
+  }
+  .flow-step {
+    background: #111827; border: 1px solid rgba(59,130,246,0.15); border-radius: 12px;
+    padding: 16px 20px; text-align: center; min-width: 140px;
+    opacity: 0; transform: scale(0.9);
+    transition: all 0.4s ease;
+  }
+  .flow-step.visible { opacity: 1; transform: scale(1); }
+  .flow-step.active-step { border-color: #3b82f6; box-shadow: 0 0 20px rgba(59,130,246,0.15); }
+  .flow-icon { font-size: 28px; margin-bottom: 8px; }
+  .flow-label { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+  .flow-sub { font-size: 10px; color: #64748b; margin-top: 4px; }
+  .flow-arrow { color: #3b82f6; font-size: 20px; padding: 0 8px; flex-shrink: 0; }
+
+  .workflow-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .wf-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 20px;
+  }
+  .wf-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .wf-card-icon { font-size: 22px; }
+  .wf-card-title { font-size: 14px; font-weight: 600; color: #f1f5f9; }
+  .wf-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wf-stat { text-align: center; }
+  .wf-stat-num { font-size: 22px; font-weight: 700; color: #3b82f6; }
+  .wf-stat-label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+  .wf-status-bar {
+    margin-top: 14px; height: 4px; background: rgba(59,130,246,0.1); border-radius: 4px; overflow: hidden;
+  }
+  .wf-status-fill {
+    height: 100%; border-radius: 4px; width: 0%;
+    transition: width 1.5s ease;
+  }
+  .fill-blue { background: #3b82f6; }
+  .fill-green { background: #10b981; }
+  .fill-purple { background: #a78bfa; }
+  .fill-orange { background: #fb923c; }
+
+  /* ===== TAB 3: INTEGRATIONS ===== */
+  .integrations-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;
+  }
+  .int-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 24px; text-align: center;
+    transition: all 0.3s;
+  }
+  .int-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-2px); }
+  .int-icon { font-size: 36px; margin-bottom: 12px; }
+  .int-name { font-size: 15px; font-weight: 600; color: #f1f5f9; margin-bottom: 4px; }
+  .int-desc { font-size: 12px; color: #64748b; margin-bottom: 14px; }
+  .int-status { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .dot-green { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+  .dot-orange { background: #fb923c; box-shadow: 0 0 8px rgba(251,146,60,0.5); }
+  .status-text-green { color: #10b981; }
+  .status-text-orange { color: #fb923c; }
+  .int-meta { font-size: 11px; color: #475569; margin-top: 8px; }
+
+  /* ===== TAB 4: ANALYTICS ===== */
+  .analytics-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .an-stat-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 20px;
+  }
+  .an-stat-label { font-size: 12px; color: #64748b; font-weight: 500; }
+  .an-stat-value { font-size: 28px; font-weight: 700; color: #f1f5f9; margin: 6px 0 4px; }
+  .an-stat-change { font-size: 12px; font-weight: 600; }
+  .change-up { color: #10b981; }
+  .change-down { color: #ef4444; }
+
+  .analytics-charts { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
+  .chart-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 24px;
+  }
+  .chart-title { font-size: 14px; font-weight: 600; color: #e2e8f0; margin-bottom: 20px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 16px; height: 160px; padding-top: 10px; }
+  .bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .bar {
+    width: 100%; border-radius: 6px 6px 0 0; min-height: 4px;
+    transition: height 1.2s ease;
+  }
+  .bar-label { font-size: 11px; color: #64748b; }
+  .bar-value { font-size: 11px; font-weight: 700; color: #cbd5e1; }
+
+  .channel-list { display: flex; flex-direction: column; gap: 14px; }
+  .channel-row { display: flex; align-items: center; gap: 12px; }
+  .channel-icon { font-size: 20px; }
+  .channel-info { flex: 1; }
+  .channel-name { font-size: 13px; font-weight: 600; color: #e2e8f0; }
+  .channel-bar-bg { height: 6px; background: rgba(59,130,246,0.1); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+  .channel-bar-fill { height: 100%; border-radius: 4px; width: 0%; transition: width 1.5s ease; }
+  .channel-pct { font-size: 13px; font-weight: 700; color: #94a3b8; min-width: 40px; text-align: right; }
+
+  /* Rep Table */
+  .rep-table { width: 100%; margin-top: 20px; }
+  .rep-table-card {
+    background: #111827; border: 1px solid rgba(59,130,246,0.1); border-radius: 12px;
+    padding: 24px;
+  }
+  .rep-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(59,130,246,0.06); }
+  .rep-row:last-child { border-bottom: none; }
+  .rep-name { flex: 1; font-size: 13px; font-weight: 600; color: #e2e8f0; }
+  .rep-stat { width: 80px; text-align: center; font-size: 13px; color: #94a3b8; }
+  .rep-stat.highlight { color: #3b82f6; font-weight: 700; }
+
+  /* Footer */
+  .footer {
+    text-align: center; padding: 24px 32px; margin-top: 40px;
+    border-top: 1px solid rgba(59,130,246,0.1);
+    font-size: 12px; color: #475569;
+  }
+  .footer a { color: #3b82f6; text-decoration: none; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .inbox-layout { grid-template-columns: 1fr; }
+    .analytics-stats { grid-template-columns: repeat(2, 1fr); }
+    .analytics-charts { grid-template-columns: 1fr; }
+    .flow-diagram { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); }
+    .tabs { overflow-x: auto; }
+    .content { padding: 20px 16px; }
+    .header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">Venue<span>Flow</span></div>
+    <div class="badge"><div class="badge-dot"></div> All Channels Live</div>
+  </div>
+  <div class="header-right">
+    <span class="venue-name">🏛️ Manhattan Event Space</span>
+    <span>Today: Apr 6, 2026</span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab(0)">Live Inbox</div>
+  <div class="tab" onclick="switchTab(1)">Intake Workflow</div>
+  <div class="tab" onclick="switchTab(2)">Integrations</div>
+  <div class="tab" onclick="switchTab(3)">Analytics</div>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <!-- TAB 1: LIVE INBOX -->
+  <div class="tab-content active" id="tab-0">
+    <div class="inbox-layout">
+      <div class="inbox-feed" id="inbox-feed">
+        <div class="msg-card" data-delay="300">
+          <div class="msg-icon">📱</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name">Rachel Castillo</span>
+              <span class="msg-channel ch-sms">SMS</span>
+            </div>
+            <div class="msg-text">Hi! I'm looking to book your rooftop terrace for a cocktail reception — about 80 guests on June 14th. Can you send me pricing and availability?</div>
+            <div class="msg-time">2 min ago • +1 (212) 555-0147</div>
+            <div class="msg-actions">
+              <button class="msg-btn btn-reply">↩ Reply</button>
+              <button class="msg-btn btn-route">→ Route to Sarah</button>
+              <button class="msg-btn btn-log">💾 CRM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg-card" data-delay="900">
+          <div class="msg-icon">📞</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name">David Park</span>
+              <span class="msg-channel ch-voice">Voice</span>
+            </div>
+            <div class="msg-text">Voicemail transcription: "Hey, this is David Park from Meridian Corp. We're planning our annual holiday gala for December — expecting around 200 people. Need a venue with full catering. Please call me back."</div>
+            <div class="msg-time">8 min ago • +1 (917) 555-0382 • Duration: 0:42</div>
+            <div class="msg-actions">
+              <button class="msg-btn btn-reply">📞 Call Back</button>
+              <button class="msg-btn btn-route">→ Route to Marcus</button>
+              <button class="msg-btn btn-log">💾 CRM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg-card" data-delay="1500">
+          <div class="msg-icon">✉️</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name">Amanda Liu</span>
+              <span class="msg-channel ch-email">Email</span>
+            </div>
+            <div class="msg-text">Subject: Corporate Team Building Event Inquiry<br>We're a fintech startup (45 employees) looking for a private event space for a full-day team building event in August. Need AV setup, breakout rooms, and lunch catering. Budget is flexible.</div>
+            <div class="msg-time">14 min ago • amanda.liu@meridianfintech.com</div>
+            <div class="msg-actions">
+              <button class="msg-btn btn-reply">↩ Reply</button>
+              <button class="msg-btn btn-route">→ Route to Sarah</button>
+              <button class="msg-btn btn-log">💾 CRM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg-card" data-delay="2100">
+          <div class="msg-icon">📱</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name">James Whitfield</span>
+              <span class="msg-channel ch-sms">SMS</span>
+            </div>
+            <div class="msg-text">Hi, I spoke with someone last week about a wedding reception for Sept 20. Wanted to follow up on the tasting menu options. Also, do you have a preferred florist?</div>
+            <div class="msg-time">22 min ago • +1 (646) 555-0219</div>
+            <div class="msg-actions">
+              <button class="msg-btn btn-reply">↩ Reply</button>
+              <button class="msg-btn btn-route">→ Route to Marcus</button>
+              <button class="msg-btn btn-log">💾 CRM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="msg-card" data-delay="2700">
+          <div class="msg-icon">📞</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name">Priya Mehta</span>
+              <span class="msg-channel ch-voice">Voice</span>
+            </div>
+            <div class="msg-text">Voicemail transcription: "Hi, I'm the event coordinator at NYU Alumni Association. We need a venue for our spring fundraiser — about 300 guests, seated dinner with a stage for speakers. Looking at late May dates."</div>
+            <div class="msg-time">35 min ago • +1 (212) 555-0891 • Duration: 1:12</div>
+            <div class="msg-actions">
+              <button class="msg-btn btn-reply">📞 Call Back</button>
+              <button class="msg-btn btn-route">→ Route to Sarah</button>
+              <button class="msg-btn btn-log">💾 CRM</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="inbox-sidebar">
+        <div class="sidebar-card">
+          <div class="sidebar-title">📊 Today's Snapshot</div>
+          <div class="stat-row"><span class="stat-label">Total Inquiries</span><span class="stat-value blue">23</span></div>
+          <div class="stat-row"><span class="stat-label">SMS Messages</span><span class="stat-value">12</span></div>
+          <div class="stat-row"><span class="stat-label">Voice Calls</span><span class="stat-value purple">7</span></div>
+          <div class="stat-row"><span class="stat-label">Emails</span><span class="stat-value">4</span></div>
+          <div class="stat-row"><span class="stat-label">Avg Response</span><span class="stat-value green">2.4 min</span></div>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="sidebar-title">⚙️ System Log</div>
+          <div id="sys-log">
+            <div class="log-entry" data-delay="400"><span class="log-time">[12:05:12]</span> SMS received from +1(212)555-0147</div>
+            <div class="log-entry" data-delay="800"><span class="log-time">[12:05:13]</span> Intent classified: venue_inquiry</div>
+            <div class="log-entry" data-delay="1200"><span class="log-time">[12:05:13]</span> Auto-reply sent: availability confirmation</div>
+            <div class="log-entry" data-delay="1600"><span class="log-time">[12:05:14]</span> CRM entry created: Lead #1847</div>
+            <div class="log-entry" data-delay="2000"><span class="log-time">[12:05:14]</span> Routed to: Sarah M. (events)</div>
+            <div class="log-entry" data-delay="2400"><span class="log-time">[12:07:33]</span> Voicemail transcribed: David Park</div>
+            <div class="log-entry" data-delay="2800"><span class="log-time">[12:07:34]</span> Intent classified: large_event</div>
+            <div class="log-entry" data-delay="3200"><span class="log-time">[12:07:34]</span> CRM entry created: Lead #1848</div>
+          </div>
+        </div>
+
+        <div class="sidebar-card">
+          <div class="sidebar-title">💡 How It Works</div>
+          <div style="font-size:12px;color:#94a3b8;line-height:1.6;">
+            Inbound messages from SMS, voice, and email hit a Twilio webhook → Make.com classifies intent and extracts details → Auto-reply is sent → Lead is created in CRM → Routed to the right rep based on event type and size.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: INTAKE WORKFLOW -->
+  <div class="tab-content" id="tab-1">
+    <div class="workflow-container">
+      <!-- Flow Diagram -->
+      <div class="flow-diagram">
+        <div class="flow-step active-step" data-flow="0"><div class="flow-icon">📨</div><div class="flow-label">Inbound Message</div><div class="flow-sub">SMS / Voice / Email</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" data-flow="1"><div class="flow-icon">🧠</div><div class="flow-label">Classify Intent</div><div class="flow-sub">Event type, size, date</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" data-flow="2"><div class="flow-icon">✉️</div><div class="flow-label">Auto-Reply</div><div class="flow-sub">Confirm + next steps</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" data-flow="3"><div class="flow-icon">💾</div><div class="flow-label">CRM Entry</div><div class="flow-sub">Lead created + tagged</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step" data-flow="4"><div class="flow-icon">👤</div><div class="flow-label">Route to Rep</div><div class="flow-sub">By event type & size</div></div>
+      </div>
+
+      <!-- Workflow Cards -->
+      <div class="workflow-cards">
+        <div class="wf-card">
+          <div class="wf-card-header"><span class="wf-card-icon">📱</span><span class="wf-card-title">SMS Intake Flow</span></div>
+          <div class="wf-stat-grid">
+            <div class="wf-stat"><div class="wf-stat-num">1,247</div><div class="wf-stat-label">Total Runs</div></div>
+            <div class="wf-stat"><div class="wf-stat-num">99.2%</div><div class="wf-stat-label">Success Rate</div></div>
+          </div>
+          <div class="wf-status-bar"><div class="wf-status-fill fill-blue" data-width="99"></div></div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-header"><span class="wf-card-icon">📞</span><span class="wf-card-title">Voice + Transcription</span></div>
+          <div class="wf-stat-grid">
+            <div class="wf-stat"><div class="wf-stat-num">438</div><div class="wf-stat-label">Total Runs</div></div>
+            <div class="wf-stat"><div class="wf-stat-num">97.8%</div><div class="wf-stat-label">Success Rate</div></div>
+          </div>
+          <div class="wf-status-bar"><div class="wf-status-fill fill-purple" data-width="97"></div></div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-header"><span class="wf-card-icon">🚀</span><span class="wf-card-title">Auto-Reply Engine</span></div>
+          <div class="wf-stat-grid">
+            <div class="wf-stat"><div class="wf-stat-num">2.1s</div><div class="wf-stat-label">Avg Reply Time</div></div>
+            <div class="wf-stat"><div class="wf-stat-num">89%</div><div class="wf-stat-label">Engagement Rate</div></div>
+          </div>
+          <div class="wf-status-bar"><div class="wf-status-fill fill-green" data-width="89"></div></div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-header"><span class="wf-card-icon">📊</span><span class="wf-card-title">Lead Routing</span></div>
+          <div class="wf-stat-grid">
+            <div class="wf-stat"><div class="wf-stat-num">1,685</div><div class="wf-stat-label">Leads Routed</div></div>
+            <div class="wf-stat"><div class="wf-stat-num">94%</div><div class="wf-stat-label">Correct Route</div></div>
+          </div>
+          <div class="wf-status-bar"><div class="wf-status-fill fill-orange" data-width="94"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: INTEGRATIONS -->
+  <div class="tab-content" id="tab-2">
+    <div class="integrations-grid">
+      <div class="int-card">
+        <div class="int-icon">💬</div>
+        <div class="int-name">Twilio SMS</div>
+        <div class="int-desc">Inbound & outbound text messaging</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">+1 (212) 555-0100 • 12 msgs today</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">📞</div>
+        <div class="int-name">Twilio Voice</div>
+        <div class="int-desc">Call handling + voicemail transcription</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">IVR active • 7 calls today</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">⚙️</div>
+        <div class="int-name">Make.com</div>
+        <div class="int-desc">Automation orchestration layer</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">4 scenarios • 1,685 runs this month</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">💾</div>
+        <div class="int-name">HubSpot CRM</div>
+        <div class="int-desc">Lead management & deal tracking</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">342 contacts • 47 active deals</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">✉️</div>
+        <div class="int-name">Gmail / Email</div>
+        <div class="int-desc">Email intake + auto-replies</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">events@venue.com • 4 emails today</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">📅</div>
+        <div class="int-name">Google Calendar</div>
+        <div class="int-desc">Venue availability + booking sync</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">3 calendars synced</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">📄</div>
+        <div class="int-name">Google Sheets</div>
+        <div class="int-desc">Reporting & data backup</div>
+        <div class="int-status"><div class="status-dot dot-green"></div><span class="status-text-green">Connected</span></div>
+        <div class="int-meta">Lead log • auto-updated hourly</div>
+      </div>
+
+      <div class="int-card">
+        <div class="int-icon">🔔</div>
+        <div class="int-name">Slack Notifications</div>
+        <div class="int-desc">Team alerts for high-value leads</div>
+        <div class="int-status"><div class="status-dot dot-orange"></div><span class="status-text-orange">Paused</span></div>
+        <div class="int-meta">#events-leads channel</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: ANALYTICS -->
+  <div class="tab-content" id="tab-3">
+    <!-- Stat Cards -->
+    <div class="analytics-stats">
+      <div class="an-stat-card">
+        <div class="an-stat-label">Messages Today</div>
+        <div class="an-stat-value">23</div>
+        <div class="an-stat-change change-up">↑ 18% vs last week</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="an-stat-label">Avg Response Time</div>
+        <div class="an-stat-value">2.4m</div>
+        <div class="an-stat-change change-up">↓ 32% faster</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="an-stat-label">Lead Conversion</div>
+        <div class="an-stat-value">34%</div>
+        <div class="an-stat-change change-up">↑ 8% vs last month</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="an-stat-label">Revenue Pipeline</div>
+        <div class="an-stat-value">$187K</div>
+        <div class="an-stat-change change-up">↑ 24% vs Q1</div>
+      </div>
+    </div>
+
+    <div class="analytics-charts">
+      <!-- Bar Chart -->
+      <div class="chart-card">
+        <div class="chart-title">Weekly Inquiry Volume</div>
+        <div class="bar-chart">
+          <div class="bar-group"><div class="bar-value">82</div><div class="bar" data-height="68" style="background:#3b82f6;height:0px"></div><div class="bar-label">Mon</div></div>
+          <div class="bar-group"><div class="bar-value">95</div><div class="bar" data-height="79" style="background:#3b82f6;height:0px"></div><div class="bar-label">Tue</div></div>
+          <div class="bar-group"><div class="bar-value">110</div><div class="bar" data-height="92" style="background:#3b82f6;height:0px"></div><div class="bar-label">Wed</div></div>
+          <div class="bar-group"><div class="bar-value">78</div><div class="bar" data-height="65" style="background:#3b82f6;height:0px"></div><div class="bar-label">Thu</div></div>
+          <div class="bar-group"><div class="bar-value">120</div><div class="bar" data-height="100" style="background:#6366f1;height:0px"></div><div class="bar-label">Fri</div></div>
+          <div class="bar-group"><div class="bar-value">145</div><div class="bar" data-height="120" style="background:#6366f1;height:0px"></div><div class="bar-label">Sat</div></div>
+          <div class="bar-group"><div class="bar-value">98</div><div class="bar" data-height="82" style="background:#3b82f6;height:0px"></div><div class="bar-label">Sun</div></div>
+        </div>
+      </div>
+
+      <!-- Channel Breakdown -->
+      <div class="chart-card">
+        <div class="chart-title">Channel Breakdown</div>
+        <div class="channel-list">
+          <div class="channel-row">
+            <div class="channel-icon">📱</div>
+            <div class="channel-info"><div class="channel-name">SMS</div><div class="channel-bar-bg"><div class="channel-bar-fill" data-width="52" style="background:#3b82f6"></div></div></div>
+            <div class="channel-pct">52%</div>
+          </div>
+          <div class="channel-row">
+            <div class="channel-icon">📞</div>
+            <div class="channel-info"><div class="channel-name">Voice</div><div class="channel-bar-bg"><div class="channel-bar-fill" data-width="31" style="background:#a78bfa"></div></div></div>
+            <div class="channel-pct">31%</div>
+          </div>
+          <div class="channel-row">
+            <div class="channel-icon">✉️</div>
+            <div class="channel-info"><div class="channel-name">Email</div><div class="channel-bar-bg"><div class="channel-bar-fill" data-width="17" style="background:#fb923c"></div></div></div>
+            <div class="channel-pct">17%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rep Performance -->
+    <div class="rep-table-card" style="margin-top:20px">
+      <div class="chart-title">Rep Performance</div>
+      <div class="rep-row" style="border-bottom:1px solid rgba(59,130,246,0.15);padding-bottom:8px;margin-bottom:4px">
+        <div class="rep-name" style="color:#64748b;font-weight:500;font-size:11px">REP</div>
+        <div class="rep-stat" style="color:#64748b;font-size:11px">LEADS</div>
+        <div class="rep-stat" style="color:#64748b;font-size:11px">RESPONSE</div>
+        <div class="rep-stat" style="color:#64748b;font-size:11px">CONVERSION</div>
+      </div>
+      <div class="rep-row">
+        <div class="rep-name">Sarah Martinez</div>
+        <div class="rep-stat highlight">124</div>
+        <div class="rep-stat">1.8 min</div>
+        <div class="rep-stat highlight">38%</div>
+      </div>
+      <div class="rep-row">
+        <div class="rep-name">Marcus Johnson</div>
+        <div class="rep-stat highlight">98</div>
+        <div class="rep-stat">2.6 min</div>
+        <div class="rep-stat highlight">31%</div>
+      </div>
+      <div class="rep-row">
+        <div class="rep-name">Elena Vasquez</div>
+        <div class="rep-stat highlight">76</div>
+        <div class="rep-stat">3.1 min</div>
+        <div class="rep-stat highlight">29%</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  Built with Twilio + Make.com + HubSpot CRM — Portfolio Demo — AI Automation Specialist
+</div>
+
+<script>
+  // Tab switching
+  function switchTab(idx) {
+    document.querySelectorAll('.tab').forEach((t,i) => { t.classList.toggle('active', i===idx); });
+    document.querySelectorAll('.tab-content').forEach((c,i) => { c.classList.toggle('active', i===idx); });
+    if (idx === 1) animateWorkflow();
+    if (idx === 3) animateCharts();
+  }
+
+  // Animate inbox messages on load
+  function animateInbox() {
+    document.querySelectorAll('.msg-card').forEach(card => {
+      setTimeout(() => card.classList.add('visible'), parseInt(card.dataset.delay));
+    });
+    document.querySelectorAll('.log-entry').forEach(entry => {
+      setTimeout(() => entry.classList.add('visible'), parseInt(entry.dataset.delay));
+    });
+  }
+
+  // Animate workflow flow steps
+  function animateWorkflow() {
+    document.querySelectorAll('.flow-step').forEach((step, i) => {
+      setTimeout(() => step.classList.add('visible'), i * 300);
+    });
+    setTimeout(() => {
+      document.querySelectorAll('.wf-status-fill').forEach(fill => {
+        fill.style.width = fill.dataset.width + '%';
+      });
+    }, 1600);
+  }
+
+  // Animate charts
+  function animateCharts() {
+    document.querySelectorAll('.bar').forEach(bar => {
+      setTimeout(() => { bar.style.height = bar.dataset.height + 'px'; }, 200);
+    });
+    document.querySelectorAll('.channel-bar-fill').forEach(fill => {
+      setTimeout(() => { fill.style.width = fill.dataset.width + '%'; }, 400);
+    });
+  }
+
+  // Init
+  document.addEventListener('DOMContentLoaded', () => {
+    animateInbox();
+  });
+</script>
+
+</body>
+</html>
